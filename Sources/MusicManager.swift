@@ -1,11 +1,6 @@
 import SwiftUI
 import MediaPlayer
 
-struct LyricLine {
-    let time: TimeInterval
-    let text: String
-}
-
 class MusicManager: ObservableObject {
     @Published var isPlaying = false
     @Published var title = "Nothing"
@@ -21,7 +16,7 @@ class MusicManager: ObservableObject {
 
     private let player = MPMusicPlayerController.systemMusicPlayer
     private var timer: Timer?
-    private var syncedLines: [LyricLine] = []
+    private var timedLines: [(time: TimeInterval, text: String)] = []
     private var lastTrackKey = ""
 
     init() {
@@ -37,7 +32,7 @@ class MusicManager: ObservableObject {
             title = "Nothing"
             artist = "Nothing's playing!"
             artwork = nil
-            syncedLines = []
+            timedLines = []
             lastTrackKey = ""
             gradTop = Color.white.opacity(0.14)
             gradBottom = Color.white.opacity(0.06)
@@ -53,14 +48,10 @@ class MusicManager: ObservableObject {
             lastTrackKey = key
             title = newTitle
             artist = newArtist
-            syncedLines = []
-            let embedded = item.lyrics?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !embedded.isEmpty {
-                lyrics = embedded
-            } else {
-                lyrics = "Loading lyrics..."
-                fetchSyncedLyrics(track: newTitle, artist: newArtist)
-            }
+            timedLines = []
+            lyrics = "Loading lyrics..."
+            fetchLyrics(query: "\(newTitle) \(newArtist)")
+
             if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
                 artwork = img
                 extractGradient(from: img)
@@ -74,10 +65,10 @@ class MusicManager: ObservableObject {
         duration = max(item.playbackDuration, 1)
         elapsed = player.currentPlaybackTime
 
-        if !syncedLines.isEmpty {
-            if let current = syncedLines.last(where: { elapsed >= $0.time }) {
-                lyrics = current.text
-            } else if let first = syncedLines.first {
+        if !timedLines.isEmpty {
+            if let active = timedLines.last(where: { elapsed >= $0.time }) {
+                lyrics = active.text
+            } else if let first = timedLines.first {
                 lyrics = first.text
             }
         }
@@ -92,15 +83,11 @@ class MusicManager: ObservableObject {
         player.nowPlayingItem?.setValue(nextState ? 5 : 0, forKey: "rating")
     }
 
-    private func fetchSyncedLyrics(track: String, artist: String) {
-        let cleanTrack = track.replacingOccurrences(of: "\\s*[\\(\\[].*?[\\)\\]]", with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+    private func fetchLyrics(query: String) {
         var comps = URLComponents(string: "https://lrclib.net")
-        comps?.queryItems = [
-            URLQueryItem(name: "track_name", value: cleanTrack),
-            URLQueryItem(name: "artist_name", value: artist)
-        ]
+        comps?.queryItems = [URLQueryItem(name: "q", value: query)]
         guard let url = comps?.url else { lyrics = "Could Not Find Lyrics!"; return }
+
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
@@ -113,7 +100,7 @@ class MusicManager: ObservableObject {
             let plain = (hit["plainLyrics"] as? String) ?? ""
             DispatchQueue.main.async {
                 if !synced.isEmpty {
-                    self.syncedLines = self.parseLRC(synced)
+                    self.timedLines = self.parseLRC(synced)
                 } else if !plain.isEmpty {
                     self.lyrics = plain
                 } else {
@@ -123,15 +110,15 @@ class MusicManager: ObservableObject {
         }.resume()
     }
 
-    private func parseLRC(_ raw: String) -> [LyricLine] {
-        var result: [LyricLine] = []
+    private func parseLRC(_ raw: String) -> [(time: TimeInterval, text: String)] {
+        var result: [(TimeInterval, String)] = []
         for line in raw.components(separatedBy: .newlines) {
             guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else { continue }
             let stamp = String(line[line.index(after: line.startIndex)..<close])
             let text = String(line[line.index(after: close)...]).trimmingCharacters(in: .whitespaces)
             let parts = stamp.split(separator: ":")
             if parts.count == 2, let m = Double(parts[0]), let s = Double(parts[1]), !text.isEmpty {
-                result.append(LyricLine(time: m * 60 + s, text: text))
+                result.append((m * 60 + s, text))
             }
         }
         return result
