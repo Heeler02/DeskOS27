@@ -12,7 +12,7 @@ struct ModalsView: View {
 
     var body: some View {
         switch modal {
-        case .settings:
+        case .settings, .phoneCompanion:
             LiquidGlassCard(cornerRadius: 28) {
                 VStack(spacing: 14) {
                     HStack {
@@ -28,9 +28,9 @@ struct ModalsView: View {
                         Text("Edit name").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundColor(.white)
                             .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).clipShape(Capsule())
                     }
-                    Button(action: { activeModal = .phoneCompanion }) {
-                        Text("Open More Settings In App!").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.9))
-                            .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.1)).clipShape(Capsule())
+                    Button(action: { activeModal = nil; showPhotoPicker = true }) {
+                        Text("Choose a profile photo").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundColor(.white)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).clipShape(Capsule())
                     }
                 }
                 .padding(22)
@@ -99,21 +99,6 @@ struct ModalsView: View {
                 .padding(22)
             }
             .frame(width: 310)
-
-        case .phoneCompanion:
-            LiquidGlassCard(cornerRadius: 28) {
-                VStack(spacing: 14) {
-                    Text("iPhone App Setup").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(.white)
-                    Button(action: { showPhotoPicker = true }) {
-                        Label("Choose Profile Photo", systemImage: "photo.on.rectangle")
-                            .font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundColor(.white)
-                            .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color(red: 0.25, green: 0.62, blue: 0.98)).clipShape(Capsule())
-                    }
-                    Button("Done") { activeModal = nil }.foregroundColor(.white.opacity(0.8))
-                }
-                .padding(22)
-            }
-            .frame(width: 300)
         }
     }
 }
