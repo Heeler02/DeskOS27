@@ -136,12 +136,15 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func fetchWeather(lat: Double, lon: Double) {
         let urlStr = "https://open-meteo.com"
         guard let url = URL(string: urlStr) else { return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        var req = URLRequest(url: url)
+        req.setValue("DeskOS27/1.0", forHTTPHeaderField: "User-Agent")
+
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
             guard let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let cw = json["current_weather"] as? [String: Any],
-                  let temp = cw["temperature"] as? Double else { return }
-            let code = cw["weathercode"] as? Int ?? 0
+                  let cw = json["current"] as? [String: Any],
+                  let temp = cw["temperature_2m"] as? Double else { return }
+            let code = cw["weather_code"] as? Int ?? 0
             let isDay = (cw["is_day"] as? Int ?? 1) == 1
             DispatchQueue.main.async {
                 self?.tempText = "\(Int(round(temp)))°"
