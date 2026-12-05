@@ -8,8 +8,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen and ldid
-        run: brew install xcodegen ldid
+      - name: Install XcodeGen
+        run: brew install xcodegen
       - name: Generate Project
         run: xcodegen generate
       - name: Build IPA
@@ -17,11 +17,9 @@ jobs:
           xcodebuild -project DeskOS27.xcodeproj -scheme DeskOS27 -configuration Release -sdk iphoneos -archivePath build/DeskOS27.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           mkdir -p Payload
           cp -r build/DeskOS27.xcarchive/Products/Applications/DeskOS27.app Payload/
-          ldid -Sentitlements.plist Payload/DeskOS27.app/DeskOS27
           zip -r DeskOS27.ipa Payload
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: DeskOS27-IPA
           path: DeskOS27.ipa
-
