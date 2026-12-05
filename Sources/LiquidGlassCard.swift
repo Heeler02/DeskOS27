@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LiquidGlassCard<Content: View>: View {
     var topColor: Color = Color.white.opacity(0.14)
@@ -53,28 +54,91 @@ struct LiquidGlassCard<Content: View>: View {
     }
 }
 
-struct AudioVisualizer: View {
+struct AudioVisualizer: UIViewRepresentable {
     var isPlaying: Bool
-    private let scales: [CGFloat] = [0.55, 0.85, 1.0, 0.95, 0.75, 0.5]
-    private let speeds: [Double] = [5.2, 6.8, 4.5, 7.3, 5.9, 6.1]
-    private let phases: [Double] = [0.0, 1.3, 2.7, 0.8, 3.4, 1.9]
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isPlaying)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2.5) {
-                ForEach(0..<6, id: \.self) { i in
-                    let wave1 = sin(t * speeds[i] + phases[i])
-                    let wave2 = cos(t * (speeds[i] * 0.63) - phases[i])
-                    let norm = (wave1 * 0.6 + wave2 * 0.4 + 1.0) * 0.5
-                    let activeH = 4.0 + (16.0 * CGFloat(norm) * scales[i])
-                    Capsule()
-                        .fill(Color.white.opacity(0.92))
-                        .frame(width: 2.8, height: isPlaying ? activeH : 4.0)
-                        .animation(.easeOut(duration: 0.2), value: isPlaying)
-                }
+    func makeUIView(context: Context) -> NativeWaveformUIView {
+        let view = NativeWaveformUIView()
+        view.setPlaying(isPlaying)
+        return view
+    }
+
+    func updateUIView(_ uiView: NativeWaveformUIView, context: Context) {
+        uiView.setPlaying(isPlaying)
+    }
+}
+
+final class NativeWaveformUIView: UIView {
+    private var bars: [CALayer] = []
+    private var displayLink: CADisplayLink?
+    private var playing = false
+    private var currentHeights: [CGFloat] = [4, 4, 4, 4]
+    private let speeds: [Double] = [5.8, 7.6, 4.9, 6.7]
+    private let offsets: [Double] = [0.0, 1.9, 3.6, 1.1]
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        for _ in 0..<4 {
+            let layer = CALayer()
+            layer.backgroundColor = UIColor.white.withAlphaComponent(0.95).cgColor
+            layer.cornerRadius = 1.5
+            self.layer.addSublayer(layer)
+            bars.append(layer)
+        }
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.preferredFramesPerSecond = 60
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    deinit { displayLink?.invalidate() }
+
+    func setPlaying(_ isPlaying: Bool) {
+        playing = isPlaying
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: 22, height: 18)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        positionBars()
+    }
+
+    @objc private func tick() {
+        let t = CACurrentMediaTime()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for i in 0..<4 {
+            let target: CGFloat
+            if playing {
+                let w1 = sin(t * speeds[i] + offsets[i])
+                let w2 = cos(t * (speeds[i] * 0.55) - offsets[i])
+                let norm = CGFloat((w1 * 0.65 + w2 * 0.35 + 1.0) * 0.5)
+                target = 4.0 + (14.0 * norm)
+            } else {
+                target = 4.0
             }
-            .frame(height: 20)
+            currentHeights[i] += (target - currentHeights[i]) * 0.25
+        }
+        positionBars()
+        CATransaction.commit()
+    }
+
+    private func positionBars() {
+        let barW: CGFloat = 3.0
+        let gap: CGFloat = 2.4
+        let totalW = CGFloat(bars.count) * barW + CGFloat(bars.count - 1) * gap
+        let startX = (bounds.width - totalW) * 0.5
+        let bottomY = bounds.height
+        for (i, bar) in bars.enumerated() {
+            let h = currentHeights[i]
+            let x = startX + CGFloat(i) * (barW + gap)
+            bar.frame = CGRect(x: x, y: bottomY - h, width: barW, height: h)
         }
     }
 }
