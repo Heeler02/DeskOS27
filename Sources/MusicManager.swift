@@ -15,20 +15,41 @@ class MusicManager: ObservableObject {
     @Published var gradTop = Color.white.opacity(0.14)
     @Published var gradBottom = Color.white.opacity(0.06)
 
-    private let player = MPMusicPlayerController.systemMusicPlayer
     private var timer: Timer?
     private var timedLines: [(time: TimeInterval, text: String)] = []
     private var lastTrackKey = ""
+    private var authorized = false
 
     init() {
-        MPMediaLibrary.requestAuthorization { _ in }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
+        let status = MPMediaLibrary.authorizationStatus()
+        if status == .authorized {
+            authorized = true
+            startTimer()
+        } else {
+            MPMediaLibrary.requestAuthorization { [weak self] newStatus in
+                DispatchQueue.main.async {
+                    if newStatus == .authorized {
+                        self?.authorized = true
+                        self?.startTimer()
+                    }
+                }
+            }
+        }
+    }
+
+    private func startTimer() {
+        refresh()
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.refresh()
         }
     }
 
     func refresh() {
+        guard authorized else { return }
+        let player = MPMusicPlayerController.systemMusicPlayer
         isPlaying = (player.playbackState == .playing)
+
         guard let item = player.nowPlayingItem else {
             title = "Nothing"
             artist = "Nothing's playing!"
@@ -56,7 +77,7 @@ class MusicManager: ObservableObject {
             hasLyrics = false
             fetchLyrics(query: "\(newTitle) \(newArtist)")
 
-            if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
+            if let img = item.artwork?.image(at: CGSize(width: 160, height: 160)) {
                 artwork = img
                 extractGradientSafe(from: img)
             } else {
@@ -67,7 +88,8 @@ class MusicManager: ObservableObject {
         }
 
         duration = max(item.playbackDuration, 1)
-        elapsed = player.currentPlaybackTime
+        let current = player.currentPlaybackTime
+        elapsed = current.isFinite && current >= 0 ? current : 0
 
         if !timedLines.isEmpty {
             hasLyrics = true
@@ -79,13 +101,30 @@ class MusicManager: ObservableObject {
         }
     }
 
-    func togglePlay() { isPlaying ? player.pause() : player.play(); refresh() }
-    func nextTrack() { player.skipToNextItem(); refresh() }
-    func prevTrack() { player.skipToPreviousItem(); refresh() }
+    func togglePlay() {
+        guard authorized else { return }
+        let player = MPMusicPlayerController.systemMusicPlayer
+        isPlaying ? player.pause() : player.play()
+        refresh()
+    }
+
+    func nextTrack() {
+        guard authorized else { return }
+        MPMusicPlayerController.systemMusicPlayer.skipToNextItem()
+        refresh()
+    }
+
+    func prevTrack() {
+        guard authorized else { return }
+        MPMusicPlayerController.systemMusicPlayer.skipToPreviousItem()
+        refresh()
+    }
+
     func toggleFavorite() {
+        guard authorized else { return }
         let nextState = !isFavorite
         isFavorite = nextState
-        player.nowPlayingItem?.setValue(nextState ? 5 : 0, forKey: "rating")
+        MPMusicPlayerController.systemMusicPlayer.nowPlayingItem?.setValue(nextState ? 5 : 0, forKey: "rating")
     }
 
     private func fetchLyrics(query: String) {
@@ -136,7 +175,7 @@ class MusicManager: ObservableObject {
     }
 
     private func extractGradientSafe(from image: UIImage) {
-        let size = CGSize(width: 10, height: 10)
+        let size = CGSize(width: 8, height: 8)
         UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
         image.draw(in: CGRect(origin: .zero, size: size))
         let thumb = UIGraphicsGetImageFromCurrentImageContext()
@@ -145,7 +184,7 @@ class MusicManager: ObservableObject {
         guard let cg = thumb?.cgImage,
               let data = cg.dataProvider?.data,
               let ptr = CFDataGetBytePtr(data),
-              CFDataGetLength(data) >= 400 else {
+              CFDataGetLength(data) >= 256 else {
             gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
             gradBottom = Color(red: 0.78, green: 0.52, blue: 0.36)
             return
@@ -157,7 +196,7 @@ class MusicManager: ObservableObject {
             guard off + 2 < CFDataGetLength(data) else { return Color.white.opacity(0.14) }
             return Color(red: Double(ptr[off]) / 255.0, green: Double(ptr[off + 1]) / 255.0, blue: Double(ptr[off + 2]) / 255.0)
         }
-        gradTop = sample(x: 2, y: 2)
-        gradBottom = sample(x: 7, y: 7)
+        gradTop = sample(x: 1, y: 1)
+        gradBottom = sample(x: 6, y: 6)
     }
 }
