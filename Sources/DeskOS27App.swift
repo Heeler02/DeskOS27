@@ -12,8 +12,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             config.delegateClass = CarPlaySceneDelegate.self
             return config
         }
-        let config = UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
-        return config
+        return UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
     }
 }
 
