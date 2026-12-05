@@ -11,7 +11,7 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var userName: String = "Guest"
     @Published var avatarImage: UIImage? = nil
     @Published var city: String = "Cupertino"
-    @Published var tempText: String = "--"
+    @Published var tempText: String = "--°"
     @Published var weatherSymbol: String = "cloud.sun.fill"
     @Published var reminders: [ReminderItem] = []
     @Published var selectedReminderIndex: Int = 0
@@ -144,7 +144,7 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
             let code = cw["weathercode"] as? Int ?? 0
             let isDay = (cw["is_day"] as? Int ?? 1) == 1
             DispatchQueue.main.async {
-                self?.tempText = "\(Int(round(temp)))"
+                self?.tempText = "\(Int(round(temp)))°"
                 self?.weatherSymbol = self?.symbolForCode(code, isDay: isDay) ?? "cloud.sun.fill"
             }
         }.resume()
