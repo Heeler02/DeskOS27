@@ -52,23 +52,34 @@ struct LiquidGlassCard<Content: View>: View {
             .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
     }
 }
-
 struct AudioVisualizer: View {
     var isPlaying: Bool
-    @State private var phase: CGFloat = 0
+    @State private var heights: [CGFloat] = [4, 4, 4, 4, 4, 4]
+    private let beat = Timer.publish(every: 0.16, on: .main, in: .common).autoconnect()
+    private let scales: [CGFloat] = [0.55, 0.85, 1.0, 0.95, 0.75, 0.5]
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(0..<4, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.white.opacity(0.9))
-                    .frame(width: 3, height: barHeight(for: index))
-                    .animation(.easeInOut(duration: 0.35).repeatForever(autoreverses: true), value: phase)
+        HStack(spacing: 2.5) {
+            ForEach(0..<6, id: \.self) { i in
+                Capsule()
+                    .fill(Color.white.opacity(0.92))
+                    .frame(width: 2.8, height: heights[i])
             }
         }
-        .frame(height: 18)
-        .onAppear { phase = 1 }
+        .frame(height: 20)
+        .onReceive(beat) { _ in
+            withAnimation(.easeInOut(duration: 0.14)) {
+                if isPlaying {
+                    heights = (0..<6).map { i in
+                        max(4, CGFloat.random(in: 7...20) * scales[i])
+                    }
+                } else {
+                    heights = [4, 4, 4, 4, 4, 4]
+                }
+            }
+        }
     }
+}
 
     private func barHeight(for index: Int) -> CGFloat {
         guard isPlaying else { return 5 }
