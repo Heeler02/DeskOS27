@@ -52,6 +52,7 @@ struct LiquidGlassCard<Content: View>: View {
             .shadow(color: Color.black.opacity(0.45), radius: 22, x: 0, y: 12)
     }
 }
+
 struct AudioVisualizer: View {
     var isPlaying: Bool
     @State private var heights: [CGFloat] = [4, 4, 4, 4, 4, 4]
@@ -78,12 +79,5 @@ struct AudioVisualizer: View {
                 }
             }
         }
-    }
-}
-
-    private func barHeight(for index: Int) -> CGFloat {
-        guard isPlaying else { return 5 }
-        let heights: [CGFloat] = [14, 8, 17, 10]
-        return phase == 0 ? 6 : heights[index % heights.count]
     }
 }
