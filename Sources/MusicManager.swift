@@ -22,28 +22,17 @@ class MusicManager: ObservableObject {
     private var favorites: Set<String> = []
 
     init() {
-        if let saved = UserDefaults.standard.stringArray(forKey: "dos_favs") {
-            favorites = Set(saved)
-        }
+        if let saved = UserDefaults.standard.stringArray(forKey: "dos_favs") { favorites = Set(saved) }
         MPMediaLibrary.requestAuthorization { _ in }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in self?.refresh() }
     }
 
     func refresh() {
         isPlaying = (player.playbackState == .playing)
         guard let item = player.nowPlayingItem else {
-            title = "Nothing"
-            artist = "Nothing's playing!"
-            lyrics = ""
-            hasLyrics = false
-            artwork = nil
-            timedLines = []
-            lastTrackKey = ""
-            isFavorite = false
-            gradTop = Color.white.opacity(0.14)
-            gradBottom = Color.white.opacity(0.06)
+            title = "Nothing"; artist = "Nothing's playing!"; lyrics = ""; hasLyrics = false
+            artwork = nil; timedLines = []; lastTrackKey = ""; isFavorite = false
+            gradTop = Color.white.opacity(0.14); gradBottom = Color.white.opacity(0.06)
             return
         }
 
@@ -53,17 +42,11 @@ class MusicManager: ObservableObject {
         isFavorite = favorites.contains(key)
 
         if key != lastTrackKey {
-            lastTrackKey = key
-            title = newTitle
-            artist = newArtist
-            timedLines = []
-            lyrics = ""
-            hasLyrics = false
-            fetchLyrics(query: "\(newTitle) \(newArtist)")
-
+            lastTrackKey = key; title = newTitle; artist = newArtist
+            timedLines = []; lyrics = ""; hasLyrics = false
+            fetchLyrics(track: newTitle, artist: newArtist)
             if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
-                artwork = img
-                extractGradient(from: img)
+                artwork = img; extractGradient(from: img)
             } else {
                 artwork = nil
                 gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
@@ -73,14 +56,9 @@ class MusicManager: ObservableObject {
 
         duration = max(item.playbackDuration, 1)
         elapsed = player.currentPlaybackTime
-
         if !timedLines.isEmpty {
             hasLyrics = true
-            if let active = timedLines.last(where: { elapsed >= $0.time }) {
-                lyrics = active.text
-            } else if let first = timedLines.first {
-                lyrics = first.text
-            }
+            lyrics = (timedLines.last(where: { elapsed >= $0.time }) ?? timedLines.first)?.text ?? ""
         }
     }
 
@@ -89,30 +67,24 @@ class MusicManager: ObservableObject {
     func prevTrack() { player.skipToPreviousItem(); refresh() }
     func toggleFavorite() {
         guard !lastTrackKey.isEmpty else { return }
-        if favorites.contains(lastTrackKey) {
-            favorites.remove(lastTrackKey)
-            isFavorite = false
-        } else {
-            favorites.insert(lastTrackKey)
-            isFavorite = true
-        }
+        if favorites.contains(lastTrackKey) { favorites.remove(lastTrackKey); isFavorite = false }
+        else { favorites.insert(lastTrackKey); isFavorite = true }
         UserDefaults.standard.set(Array(favorites), forKey: "dos_favs")
     }
 
-    private func fetchLyrics(query: String) {
+    private func fetchLyrics(track: String, artist: String) {
+        let base = track.components(separatedBy: " (").first?.components(separatedBy: " [").first ?? track
         var comps = URLComponents(string: "https://lrclib.net")
-        comps?.queryItems = [URLQueryItem(name: "q", value: query)]
+        comps?.queryItems = [URLQueryItem(name: "q", value: "\(base) \(artist)")]
         guard let url = comps?.url else { return }
 
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let self = self,
-                  let data = data,
+        var req = URLRequest(url: url)
+        req.setValue("DeskOS27/1.0", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self = self, let data = data,
                   let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                   let hit = list.first(where: { !(($0["syncedLyrics"] as? String) ?? "").isEmpty }) ?? list.first else {
-                DispatchQueue.main.async {
-                    self?.hasLyrics = false
-                    self?.lyrics = ""
-                }
+                DispatchQueue.main.async { self?.hasLyrics = false; self?.lyrics = "" }
                 return
             }
             let synced = (hit["syncedLyrics"] as? String) ?? ""
@@ -122,11 +94,9 @@ class MusicManager: ObservableObject {
                     self.timedLines = self.parseLRC(synced)
                     self.hasLyrics = !self.timedLines.isEmpty
                 } else if !plain.isEmpty {
-                    self.lyrics = plain
-                    self.hasLyrics = true
+                    self.lyrics = plain; self.hasLyrics = true
                 } else {
-                    self.hasLyrics = false
-                    self.lyrics = ""
+                    self.hasLyrics = false; self.lyrics = ""
                 }
             }
         }.resume()
@@ -147,19 +117,14 @@ class MusicManager: ObservableObject {
     }
 
     private func extractGradient(from image: UIImage) {
-        guard let cg = image.cgImage,
-              let data = cg.dataProvider?.data,
-              let ptr = CFDataGetBytePtr(data),
-              CFDataGetLength(data) > 0 else { return }
-        let w = cg.width, h = cg.height, bpp = cg.bitsPerPixel / 8, bpr = cg.bytesPerRow
-        let len = CFDataGetLength(data)
+        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let ptr = CFDataGetBytePtr(data), CFDataGetLength(data) > 0 else { return }
+        let w = cg.width, h = cg.height, bpp = cg.bitsPerPixel / 8, bpr = cg.bytesPerRow, len = CFDataGetLength(data)
         func sample(x: Int, y: Int) -> Color {
-            let offset = y * bpr + x * bpp
-            guard offset + 2 < len else { return Color(red: 0.45, green: 0.28, blue: 0.72) }
-            return Color(red: Double(ptr[offset])/255, green: Double(ptr[offset+1])/255, blue: Double(ptr[offset+2])/255)
+            let off = y * bpr + x * bpp
+            guard off + 2 < len else { return Color(red: 0.45, green: 0.28, blue: 0.72) }
+            return Color(red: Double(ptr[off])/255, green: Double(ptr[off+1])/255, blue: Double(ptr[off+2])/255)
         }
-        gradTop = sample(x: w / 5, y: h / 5)
-        gradBottom = sample(x: (w * 4) / 5, y: (h * 4) / 5)
+        gradTop = sample(x: w / 5, y: h / 5); gradBottom = sample(x: (w * 4) / 5, y: (h * 4) / 5)
     }
 }
 
