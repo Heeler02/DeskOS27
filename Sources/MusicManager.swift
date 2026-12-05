@@ -5,7 +5,8 @@ class MusicManager: ObservableObject {
     @Published var isPlaying = false
     @Published var title = "Nothing"
     @Published var artist = "Nothing's playing!"
-    @Published var lyrics = "Could Not Find Lyrics!"
+    @Published var lyrics = ""
+    @Published var hasLyrics = false
     @Published var showLyrics = true
     @Published var isFavorite = false
     @Published var elapsed: TimeInterval = 0
@@ -31,6 +32,8 @@ class MusicManager: ObservableObject {
         guard let item = player.nowPlayingItem else {
             title = "Nothing"
             artist = "Nothing's playing!"
+            lyrics = ""
+            hasLyrics = false
             artwork = nil
             timedLines = []
             lastTrackKey = ""
@@ -49,7 +52,8 @@ class MusicManager: ObservableObject {
             title = newTitle
             artist = newArtist
             timedLines = []
-            lyrics = "Loading lyrics..."
+            lyrics = ""
+            hasLyrics = false
             fetchLyrics(query: "\(newTitle) \(newArtist)")
 
             if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
@@ -66,6 +70,7 @@ class MusicManager: ObservableObject {
         elapsed = player.currentPlaybackTime
 
         if !timedLines.isEmpty {
+            hasLyrics = true
             if let active = timedLines.last(where: { elapsed >= $0.time }) {
                 lyrics = active.text
             } else if let first = timedLines.first {
@@ -86,14 +91,17 @@ class MusicManager: ObservableObject {
     private func fetchLyrics(query: String) {
         var comps = URLComponents(string: "https://lrclib.net")
         comps?.queryItems = [URLQueryItem(name: "q", value: query)]
-        guard let url = comps?.url else { lyrics = "Could Not Find Lyrics!"; return }
+        guard let url = comps?.url else { return }
 
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
                   let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                   let hit = list.first(where: { !(($0["syncedLyrics"] as? String) ?? "").isEmpty }) ?? list.first else {
-                DispatchQueue.main.async { self?.lyrics = "Could Not Find Lyrics!" }
+                DispatchQueue.main.async {
+                    self?.hasLyrics = false
+                    self?.lyrics = ""
+                }
                 return
             }
             let synced = (hit["syncedLyrics"] as? String) ?? ""
@@ -101,10 +109,13 @@ class MusicManager: ObservableObject {
             DispatchQueue.main.async {
                 if !synced.isEmpty {
                     self.timedLines = self.parseLRC(synced)
+                    self.hasLyrics = !self.timedLines.isEmpty
                 } else if !plain.isEmpty {
                     self.lyrics = plain
+                    self.hasLyrics = true
                 } else {
-                    self.lyrics = "Could Not Find Lyrics!"
+                    self.hasLyrics = false
+                    self.lyrics = ""
                 }
             }
         }.resume()
