@@ -55,29 +55,26 @@ struct LiquidGlassCard<Content: View>: View {
 
 struct AudioVisualizer: View {
     var isPlaying: Bool
-    @State private var heights: [CGFloat] = [4, 4, 4, 4, 4, 4]
-    private let beat = Timer.publish(every: 0.16, on: .main, in: .common).autoconnect()
     private let scales: [CGFloat] = [0.55, 0.85, 1.0, 0.95, 0.75, 0.5]
+    private let speeds: [Double] = [5.2, 6.8, 4.5, 7.3, 5.9, 6.1]
+    private let phases: [Double] = [0.0, 1.3, 2.7, 0.8, 3.4, 1.9]
 
     var body: some View {
-        HStack(spacing: 2.5) {
-            ForEach(0..<6, id: \.self) { i in
-                Capsule()
-                    .fill(Color.white.opacity(0.92))
-                    .frame(width: 2.8, height: heights[i])
-            }
-        }
-        .frame(height: 20)
-        .onReceive(beat) { _ in
-            withAnimation(.easeInOut(duration: 0.14)) {
-                if isPlaying {
-                    heights = (0..<6).map { i in
-                        max(4, CGFloat.random(in: 7...20) * scales[i])
-                    }
-                } else {
-                    heights = [4, 4, 4, 4, 4, 4]
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isPlaying)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 2.5) {
+                ForEach(0..<6, id: \.self) { i in
+                    let wave1 = sin(t * speeds[i] + phases[i])
+                    let wave2 = cos(t * (speeds[i] * 0.63) - phases[i])
+                    let norm = (wave1 * 0.6 + wave2 * 0.4 + 1.0) * 0.5
+                    let activeH = 4.0 + (16.0 * CGFloat(norm) * scales[i])
+                    Capsule()
+                        .fill(Color.white.opacity(0.92))
+                        .frame(width: 2.8, height: isPlaying ? activeH : 4.0)
+                        .animation(.easeOut(duration: 0.2), value: isPlaying)
                 }
             }
+            .frame(height: 20)
         }
     }
 }
