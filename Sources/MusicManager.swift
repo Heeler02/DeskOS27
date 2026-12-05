@@ -18,18 +18,16 @@ class MusicManager: ObservableObject {
     private var timer: Timer?
     private var timedLines: [(time: TimeInterval, text: String)] = []
     private var lastTrackKey = ""
-    private var authorized = false
+    private var favorites: Set<String> = []
 
     init() {
-        let status = MPMediaLibrary.authorizationStatus()
-        if status == .authorized {
-            authorized = true
-            startTimer()
-        } else {
-            MPMediaLibrary.requestAuthorization { [weak self] newStatus in
+        if let saved = UserDefaults.standard.stringArray(forKey: "dos_favs") {
+            favorites = Set(saved)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            MPMediaLibrary.requestAuthorization { status in
                 DispatchQueue.main.async {
-                    if newStatus == .authorized {
-                        self?.authorized = true
+                    if status == .authorized {
                         self?.startTimer()
                     }
                 }
@@ -46,27 +44,30 @@ class MusicManager: ObservableObject {
     }
 
     func refresh() {
-        guard authorized else { return }
+        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
         let player = MPMusicPlayerController.systemMusicPlayer
         isPlaying = (player.playbackState == .playing)
 
         guard let item = player.nowPlayingItem else {
-            title = "Nothing"
-            artist = "Nothing's playing!"
-            lyrics = ""
-            hasLyrics = false
-            artwork = nil
-            timedLines = []
-            lastTrackKey = ""
-            gradTop = Color.white.opacity(0.14)
-            gradBottom = Color.white.opacity(0.06)
+            if title != "Nothing" {
+                title = "Nothing"
+                artist = "Nothing's playing!"
+                lyrics = ""
+                hasLyrics = false
+                artwork = nil
+                timedLines = []
+                lastTrackKey = ""
+                isFavorite = false
+                gradTop = Color.white.opacity(0.14)
+                gradBottom = Color.white.opacity(0.06)
+            }
             return
         }
 
         let newTitle = item.title ?? "Unknown Track"
         let newArtist = item.artist ?? "Unknown Artist"
         let key = "\(newTitle)-\(newArtist)"
-        isFavorite = (item.rating >= 4)
+        isFavorite = favorites.contains(key)
 
         if key != lastTrackKey {
             lastTrackKey = key
@@ -77,7 +78,7 @@ class MusicManager: ObservableObject {
             hasLyrics = false
             fetchLyrics(query: "\(newTitle) \(newArtist)")
 
-            if let img = item.artwork?.image(at: CGSize(width: 160, height: 160)) {
+            if let img = item.artwork?.image(at: CGSize(width: 140, height: 140)) {
                 artwork = img
                 extractGradientSafe(from: img)
             } else {
@@ -87,9 +88,10 @@ class MusicManager: ObservableObject {
             }
         }
 
-        duration = max(item.playbackDuration, 1)
-        let current = player.currentPlaybackTime
-        elapsed = current.isFinite && current >= 0 ? current : 0
+        let dur = item.playbackDuration
+        duration = dur.isFinite && dur > 0 ? dur : 1
+        let cur = player.currentPlaybackTime
+        elapsed = cur.isFinite && cur >= 0 ? cur : 0
 
         if !timedLines.isEmpty {
             hasLyrics = true
@@ -102,29 +104,34 @@ class MusicManager: ObservableObject {
     }
 
     func togglePlay() {
-        guard authorized else { return }
+        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
         let player = MPMusicPlayerController.systemMusicPlayer
         isPlaying ? player.pause() : player.play()
         refresh()
     }
 
     func nextTrack() {
-        guard authorized else { return }
+        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
         MPMusicPlayerController.systemMusicPlayer.skipToNextItem()
         refresh()
     }
 
     func prevTrack() {
-        guard authorized else { return }
+        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
         MPMusicPlayerController.systemMusicPlayer.skipToPreviousItem()
         refresh()
     }
 
     func toggleFavorite() {
-        guard authorized else { return }
-        let nextState = !isFavorite
-        isFavorite = nextState
-        MPMusicPlayerController.systemMusicPlayer.nowPlayingItem?.setValue(nextState ? 5 : 0, forKey: "rating")
+        guard !lastTrackKey.isEmpty else { return }
+        if favorites.contains(lastTrackKey) {
+            favorites.remove(lastTrackKey)
+            isFavorite = false
+        } else {
+            favorites.insert(lastTrackKey)
+            isFavorite = true
+        }
+        UserDefaults.standard.set(Array(favorites), forKey: "dos_favs")
     }
 
     private func fetchLyrics(query: String) {
