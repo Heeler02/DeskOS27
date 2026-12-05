@@ -9,13 +9,12 @@ struct ModalsView: View {
     @Binding var reminderSub: String
     @Binding var customMinutes: String
     @Binding var showPhotoPicker: Bool
-    @State private var cityInput: String = ""
 
     var body: some View {
         switch modal {
         case .settings:
             LiquidGlassCard(cornerRadius: 28) {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     HStack {
                         Button(action: { activeModal = nil }) {
                             Image(systemName: "arrow.left").font(.system(size: 18, weight: .bold)).foregroundColor(.white)
@@ -27,40 +26,16 @@ struct ModalsView: View {
                     }
                     Button(action: { nameInput = state.userName; activeModal = .editName }) {
                         Text("Edit name").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundColor(.white)
-                            .frame(maxWidth: .infinity).padding(.vertical, 9).background(Color.white.opacity(0.14)).clipShape(Capsule())
-                    }
-                    HStack(spacing: 6) {
-                        TextField("Enter city", text: $cityInput)
-                            .font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 8).background(Color.white.opacity(0.14)).clipShape(Capsule())
-                        Button(action: {
-                            let target = cityInput
-                            activeModal = nil
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                state.setCityByName(target)
-                            }
-                        }) {
-                            Text("Set")
-                                .font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(.white)
-                                .padding(.horizontal, 14).padding(.vertical, 8).background(Color(red: 0.25, green: 0.62, blue: 0.98)).clipShape(Capsule())
-                        }
-                        Button(action: {
-                            activeModal = nil
-                            state.requestGPS()
-                        }) {
-                            Image(systemName: "location.fill").font(.system(size: 13)).foregroundColor(.white)
-                                .padding(8).background(Color.white.opacity(0.18)).clipShape(Circle())
-                        }
+                            .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.14)).clipShape(Capsule())
                     }
                     Button(action: { activeModal = .phoneCompanion }) {
                         Text("Open More Settings In App!").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundColor(.white.opacity(0.9))
-                            .frame(maxWidth: .infinity).padding(.vertical, 9).background(Color.white.opacity(0.1)).clipShape(Capsule())
+                            .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.white.opacity(0.1)).clipShape(Capsule())
                     }
                 }
-                .padding(20)
+                .padding(22)
             }
-            .frame(width: 310)
-            .onAppear { cityInput = "" }
+            .frame(width: 300)
 
         case .editName:
             LiquidGlassCard(cornerRadius: 28) {
