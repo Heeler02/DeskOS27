@@ -1,0 +1,37 @@
+name: Build DeskOS27 IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned IPA
+        run: |
+          xcodebuild -project DeskOS27.xcodeproj \
+            -scheme DeskOS27 \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/DeskOS27.xcarchive \
+            archive CODE_SIGNING_ALLOWED=NO
+
+          mkdir -p Payload
+          cp -r build/DeskOS27.xcarchive/Products/Applications/DeskOS27.app Payload/
+          zip -r DeskOS27.ipa Payload
+
+      - name: Upload DeskOS27.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeskOS27-IPA
+          path: DeskOS27.ipa
