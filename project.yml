@@ -1,0 +1,22 @@
+name: DeskOS27
+options:
+  bundleIdPrefix: com.heeler02
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  DeskOS27:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.heeler02.deskos27
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: "DeskOS 27 reads your playing song, album artwork, and lyrics."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "DeskOS 27 shows live weather for your current city."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Choose a profile picture for your DeskOS 27 dashboard."
