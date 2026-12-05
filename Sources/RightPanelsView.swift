@@ -111,35 +111,39 @@ struct BottomRightMusicCard: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
+    private var showingLyricsNow: Bool {
+        music.title != "Nothing" && music.hasLyrics && music.showLyrics && !music.lyrics.isEmpty
+    }
+
     var body: some View {
         LiquidGlassCard(topColor: music.gradTop.opacity(0.85), bottomColor: music.gradBottom.opacity(0.85)) {
             VStack(spacing: 10) {
-                HStack(spacing: 12) {
+                HStack(spacing: 14) {
                     if let art = music.artwork {
                         Image(uiImage: art)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 52, height: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(width: showingLyricsNow ? 52 : 68, height: showingLyricsNow ? 52 : 68)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     } else {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(Color.white.opacity(0.14))
                             Image(systemName: "music.note")
-                                .font(.system(size: 22))
+                                .font(.system(size: showingLyricsNow ? 22 : 28))
                                 .foregroundColor(.white.opacity(0.75))
                         }
-                        .frame(width: 52, height: 52)
+                        .frame(width: showingLyricsNow ? 52 : 68, height: showingLyricsNow ? 52 : 68)
                     }
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(music.title)
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .font(.system(size: showingLyricsNow ? 16 : 21, weight: .bold, design: .rounded))
                             .foregroundColor(.white)
-                            .lineLimit(1)
+                            .lineLimit(showingLyricsNow ? 1 : 2)
                         Text(music.artist)
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundColor(.white.opacity(0.75))
+                            .font(.system(size: showingLyricsNow ? 13 : 16, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.78))
                             .lineLimit(1)
                     }
 
@@ -149,7 +153,7 @@ struct BottomRightMusicCard: View {
 
                 Spacer(minLength: 2)
 
-                if music.title != "Nothing" && music.showLyrics {
+                if showingLyricsNow {
                     Text(music.lyrics)
                         .font(.system(size: 19, weight: .heavy, design: .rounded))
                         .foregroundColor(.white)
@@ -181,10 +185,12 @@ struct BottomRightMusicCard: View {
                         }
 
                         HStack(spacing: 26) {
-                            Button(action: { music.showLyrics.toggle() }) {
-                                Image(systemName: "quote.bubble.fill")
-                                    .font(.system(size: 17))
-                                    .foregroundColor(music.showLyrics ? .white : .white.opacity(0.45))
+                            if music.hasLyrics {
+                                Button(action: { music.showLyrics.toggle() }) {
+                                    Image(systemName: "quote.bubble.fill")
+                                        .font(.system(size: 17))
+                                        .foregroundColor(music.showLyrics ? .white : .white.opacity(0.45))
+                                }
                             }
                             Button(action: { music.prevTrack() }) {
                                 Image(systemName: "backward.fill").font(.system(size: 20)).foregroundColor(.white)
