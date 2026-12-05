@@ -74,10 +74,10 @@ final class NativeWaveformUIView: UIView {
     private var playing = false
     private var currentHeights: [CGFloat] = [3.2, 3.2, 3.2, 3.2, 3.2, 3.2]
 
-    private let maxPeaks: [CGFloat] = [6.5, 12.5, 18.0, 16.0, 11.5, 6.5]
-    private let minFloors: [CGFloat] = [3.5, 5.5, 7.5, 6.8, 5.0, 3.5]
-    private let speeds: [Double] = [6.4, 8.2, 5.6, 7.5, 8.8, 6.1]
-    private let offsets: [Double] = [0.0, 1.4, 2.8, 0.7, 2.1, 3.5]
+    private let maxPeaks: [CGFloat] = [7.5, 14.0, 19.0, 17.5, 13.0, 7.5]
+    private let minFloors: [CGFloat] = [3.2, 4.2, 5.2, 4.8, 4.0, 3.2]
+    private let speeds: [Double] = [8.5, 11.2, 7.4, 10.3, 12.0, 8.1]
+    private let offsets: [Double] = [0.3, 1.9, 3.4, 0.8, 2.6, 4.1]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -104,7 +104,7 @@ final class NativeWaveformUIView: UIView {
     }
 
     override var intrinsicContentSize: CGSize {
-        CGSize(width: 26, height: 18)
+        CGSize(width: 26, height: 19)
     }
 
     override func layoutSubviews() {
@@ -114,19 +114,22 @@ final class NativeWaveformUIView: UIView {
 
     @objc private func tick() {
         let t = CACurrentMediaTime()
+        let beatKick = pow((sin(t * 4.2) + 1.0) * 0.5, 2.2)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for i in 0..<6 {
             let target: CGFloat
             if playing {
                 let w1 = sin(t * speeds[i] + offsets[i])
-                let w2 = cos(t * (speeds[i] * 0.62) - offsets[i])
-                let norm = CGFloat((w1 * 0.6 + w2 * 0.4 + 1.0) * 0.5)
-                target = minFloors[i] + (maxPeaks[i] - minFloors[i]) * norm
+                let w2 = cos(t * (speeds[i] * 0.58) - offsets[i])
+                let raw = (w1 * 0.55 + w2 * 0.45 + 1.0) * 0.5
+                let energy = CGFloat(min(1.0, raw * (0.55 + 0.45 * beatKick)))
+                target = minFloors[i] + (maxPeaks[i] - minFloors[i]) * energy
             } else {
                 target = 3.2
             }
-            currentHeights[i] += (target - currentHeights[i]) * 0.28
+            let rate: CGFloat = target > currentHeights[i] ? 0.42 : 0.22
+            currentHeights[i] += (target - currentHeights[i]) * rate
         }
         positionBars()
         CATransaction.commit()
