@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import AVFoundation
+import Accelerate
 
 struct LiquidGlassCard<Content: View>: View {
     var topColor: Color = Color.white.opacity(0.14)
@@ -73,12 +75,12 @@ final class NativeWaveformUIView: UIView {
     private var displayLink: CADisplayLink?
     private var playing = false
     private var currentHeights: [CGFloat] = [3.2, 3.2, 3.2, 3.2, 3.2, 3.2]
+    private var bandLevels: [CGFloat] = [0, 0, 0, 0, 0, 0]
 
-    // Exact iPadOS 6-bar symmetric silhouette from screenshot: short, medium, tall, tall, medium, short
     private let maxPeaks: [CGFloat] = [6.5, 12.5, 18.0, 16.0, 11.5, 6.5]
-    private let minFloors: [CGFloat] = [3.5, 5.5, 7.5, 6.8, 5.0, 3.5]
-    private let speeds: [Double] = [6.4, 8.2, 5.6, 7.5, 8.8, 6.1]
-    private let offsets: [Double] = [0.0, 1.4, 2.8, 0.7, 2.1, 3.5]
+    private let minFloors: [CGFloat] = [3.2, 4.0, 4.5, 4.2, 3.8, 3.2]
+    private let engine = AVAudioEngine()
+    private var tapReady = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -90,6 +92,7 @@ final class NativeWaveformUIView: UIView {
             self.layer.addSublayer(layer)
             bars.append(layer)
         }
+        setupAudioMeter()
         let link = CADisplayLink(target: self, selector: #selector(tick))
         link.preferredFramesPerSecond = 60
         link.add(to: .main, forMode: .common)
@@ -98,7 +101,38 @@ final class NativeWaveformUIView: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    deinit { displayLink?.invalidate() }
+    deinit {
+        displayLink?.invalidate()
+        if tapReady { engine.inputNode.removeTap(onBus: 0) }
+        engine.stop()
+    }
+
+    private func setupAudioMeter() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient, options: [.mixWithOthers])
+        try? session.setActive(true)
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { return }
+
+        input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
+            guard let self = self, let samples = buffer.floatChannelData?[0] else { return }
+            let n = Int(buffer.frameLength)
+            guard n >= 64 else { return }
+            let chunk = max(1, n / 6)
+            var nextLevels: [CGFloat] = []
+            for b in 0..<6 {
+                var rms: Float = 0
+                vDSP_rmsqv(samples.advanced(by: b * chunk), 1, &rms, vDSP_Length(chunk))
+                let db = 20 * log10(max(rms, 0.00001))
+                let normalized = CGFloat(max(0, min(1, (db + 55) / 40)))
+                nextLevels.append(normalized)
+            }
+            DispatchQueue.main.async { self.bandLevels = nextLevels }
+        }
+        tapReady = true
+        try? engine.start()
+    }
 
     func setPlaying(_ isPlaying: Bool) {
         playing = isPlaying
@@ -114,20 +148,18 @@ final class NativeWaveformUIView: UIView {
     }
 
     @objc private func tick() {
-        let t = CACurrentMediaTime()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for i in 0..<6 {
             let target: CGFloat
             if playing {
-                let w1 = sin(t * speeds[i] + offsets[i])
-                let w2 = cos(t * (speeds[i] * 0.62) - offsets[i])
-                let norm = CGFloat((w1 * 0.6 + w2 * 0.4 + 1.0) * 0.5)
-                target = minFloors[i] + (maxPeaks[i] - minFloors[i]) * norm
+                let energy = bandLevels[i]
+                target = minFloors[i] + (maxPeaks[i] - minFloors[i]) * energy
             } else {
                 target = 3.2
             }
-            currentHeights[i] += (target - currentHeights[i]) * 0.28
+            let speed: CGFloat = target > currentHeights[i] ? 0.42 : 0.20
+            currentHeights[i] += (target - currentHeights[i]) * speed
         }
         positionBars()
         CATransaction.commit()
