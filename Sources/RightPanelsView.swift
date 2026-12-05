@@ -118,36 +118,37 @@ struct BottomRightMusicCard: View {
     var body: some View {
         LiquidGlassCard(topColor: music.gradTop.opacity(0.85), bottomColor: music.gradBottom.opacity(0.85)) {
             VStack(spacing: 10) {
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     if let art = music.artwork {
                         Image(uiImage: art)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: showingLyricsNow ? 52 : 68, height: showingLyricsNow ? 52 : 68)
+                            .frame(width: showingLyricsNow ? 52 : 64, height: showingLyricsNow ? 52 : 64)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     } else {
                         ZStack {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(Color.white.opacity(0.14))
                             Image(systemName: "music.note")
-                                .font(.system(size: showingLyricsNow ? 22 : 28))
+                                .font(.system(size: showingLyricsNow ? 22 : 26))
                                 .foregroundColor(.white.opacity(0.75))
                         }
-                        .frame(width: showingLyricsNow ? 52 : 68, height: showingLyricsNow ? 52 : 68)
+                        .frame(width: showingLyricsNow ? 52 : 64, height: showingLyricsNow ? 52 : 64)
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(music.title)
-                            .font(.system(size: showingLyricsNow ? 16 : 21, weight: .bold, design: .rounded))
+                            .font(.system(size: showingLyricsNow ? 16 : 18, weight: .bold, design: .rounded))
                             .foregroundColor(.white)
-                            .lineLimit(showingLyricsNow ? 1 : 2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                         Text(music.artist)
-                            .font(.system(size: showingLyricsNow ? 13 : 16, weight: .medium, design: .rounded))
+                            .font(.system(size: showingLyricsNow ? 13 : 15, weight: .medium, design: .rounded))
                             .foregroundColor(.white.opacity(0.78))
                             .lineLimit(1)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 6)
                     AudioVisualizer(isPlaying: music.isPlaying)
                 }
 
