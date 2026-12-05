@@ -10,14 +10,16 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+    dependencies:
+      - sdk: CarPlay.framework
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_FILE: Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.heeler02.deskos27
         IPHONEOS_DEPLOYMENT_TARGET: "15.0"
         TARGETED_DEVICE_FAMILY: "1,2"
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSAppleMusicUsageDescription: "DeskOS 27 reads your playing song, album artwork, and lyrics."
