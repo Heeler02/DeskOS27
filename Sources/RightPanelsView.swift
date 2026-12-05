@@ -73,39 +73,49 @@ struct BottomRightMusicCard: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
+    private var showingLyricsNow: Bool {
+        music.title != "Nothing" && music.hasLyrics && music.showLyrics && !music.lyrics.isEmpty
+    }
+
     var body: some View {
         LiquidGlassCard(topColor: music.gradTop.opacity(0.85), bottomColor: music.gradBottom.opacity(0.85)) {
-            VStack(spacing: 12) {
-                HStack(spacing: 14) {
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Button(action: {
                         if let url = URL(string: "music://") { UIApplication.shared.open(url) }
                     }) {
                         if let art = music.artwork {
                             Image(uiImage: art).resizable().scaledToFill()
-                                .frame(width: 66, height: 66)
+                                .frame(width: showingLyricsNow ? 52 : 64, height: showingLyricsNow ? 52 : 64)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         } else {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.14))
-                                Image(systemName: "music.note").font(.system(size: 26)).foregroundColor(.white.opacity(0.75))
-                            }.frame(width: 66, height: 66)
+                                Image(systemName: "music.note").font(.system(size: 24)).foregroundColor(.white.opacity(0.75))
+                            }.frame(width: showingLyricsNow ? 52 : 64, height: showingLyricsNow ? 52 : 64)
                         }
                     }.buttonStyle(.plain)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(music.title).font(.system(size: 19, weight: .bold, design: .rounded))
-                            .foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.82)
-                        Text(music.artist).font(.system(size: 15, weight: .medium, design: .rounded))
+                        Text(music.title).font(.system(size: showingLyricsNow ? 16 : 19, weight: .bold, design: .rounded))
+                            .foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.78)
+                        Text(music.artist).font(.system(size: showingLyricsNow ? 13 : 15, weight: .medium, design: .rounded))
                             .foregroundColor(.white.opacity(0.78)).lineLimit(1)
                     }
                     Spacer(minLength: 6)
                     AudioVisualizer(isPlaying: music.isPlaying)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
+                if showingLyricsNow {
+                    Text(music.lyrics).font(.system(size: 19, weight: .heavy, design: .rounded))
+                        .foregroundColor(.white).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, 6)
+                }
+                Spacer(minLength: 2)
 
                 if music.title != "Nothing" {
-                    VStack(spacing: 10) {
+                    VStack(spacing: 8) {
                         HStack(spacing: 8) {
                             Text(formatTime(music.elapsed)).font(.system(size: 10, weight: .bold, design: .rounded)).foregroundColor(.white.opacity(0.8))
                             GeometryReader { geo in
@@ -117,17 +127,23 @@ struct BottomRightMusicCard: View {
                             Text("-\(formatTime(music.duration - music.elapsed))").font(.system(size: 10, weight: .bold, design: .rounded)).foregroundColor(.white.opacity(0.8))
                         }
 
-                        HStack(spacing: 32) {
-                            Button(action: { music.prevTrack() }) { Image(systemName: "backward.fill").font(.system(size: 21)).foregroundColor(.white) }
-                            Button(action: { music.togglePlay() }) { Image(systemName: music.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 26)).foregroundColor(.white) }
-                            Button(action: { music.nextTrack() }) { Image(systemName: "forward.fill").font(.system(size: 21)).foregroundColor(.white) }
+                        HStack(spacing: 26) {
+                            if music.hasLyrics {
+                                Button(action: { music.showLyrics.toggle() }) {
+                                    Image(systemName: "quote.bubble.fill").font(.system(size: 17))
+                                        .foregroundColor(music.showLyrics ? .white : .white.opacity(0.45))
+                                }
+                            }
+                            Button(action: { music.prevTrack() }) { Image(systemName: "backward.fill").font(.system(size: 20)).foregroundColor(.white) }
+                            Button(action: { music.togglePlay() }) { Image(systemName: music.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 24)).foregroundColor(.white) }
+                            Button(action: { music.nextTrack() }) { Image(systemName: "forward.fill").font(.system(size: 20)).foregroundColor(.white) }
                             Button(action: { music.toggleFavorite() }) {
-                                Image(systemName: music.isFavorite ? "star.fill" : "star").font(.system(size: 19))
+                                Image(systemName: music.isFavorite ? "star.fill" : "star").font(.system(size: 18))
                                     .foregroundColor(music.isFavorite ? .yellow : .white.opacity(0.8))
                             }
                         }.buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Color.black.opacity(0.22)).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
             }.padding(18)
