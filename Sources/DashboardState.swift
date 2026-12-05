@@ -10,7 +10,7 @@ struct ReminderItem: Identifiable, Codable, Equatable {
 class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var userName: String = "Guest"
     @Published var avatarImage: UIImage? = nil
-    @Published var city: String = "Locating..."
+    @Published var city: String = "Cupertino"
     @Published var tempText: String = "--"
     @Published var weatherSymbol: String = "cloud.sun.fill"
     @Published var reminders: [ReminderItem] = []
@@ -21,6 +21,7 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private let locManager = CLLocationManager()
     private var countdown: Timer?
+    private var isLocating = false
 
     override init() {
         super.init()
@@ -34,9 +35,20 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let imgData = UserDefaults.standard.data(forKey: "dos_avatar") {
             avatarImage = UIImage(data: imgData)
         }
+        fetchWeather(lat: 37.3230, lon: -122.0322)
         locManager.delegate = self
         locManager.desiredAccuracy = kCLLocationAccuracyKilometer
-        locManager.requestWhenInUseAuthorization()
+        let status = locManager.authorizationStatus
+        if status == .authorizedWhenInUse || status == .authorizedAlways {
+            startSingleLocationFix()
+        } else if status == .notDetermined {
+            locManager.requestWhenInUseAuthorization()
+        }
+    }
+
+    private func startSingleLocationFix() {
+        guard !isLocating else { return }
+        isLocating = true
         locManager.requestLocation()
     }
 
@@ -100,18 +112,14 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
-        case .denied, .restricted:
-            city = "Cupertino"
-            fetchWeather(lat: 37.3230, lon: -122.0322)
-        default:
-            break
+        let status = manager.authorizationStatus
+        if status == .authorizedWhenInUse || status == .authorizedAlways {
+            startSingleLocationFix()
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        isLocating = false
         guard let loc = locations.first else { return }
         CLGeocoder().reverseGeocodeLocation(loc) { [weak self] marks, _ in
             if let locality = marks?.first?.locality {
@@ -122,12 +130,7 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        DispatchQueue.main.async {
-            if self.city == "Locating..." {
-                self.city = "Cupertino"
-                self.fetchWeather(lat: 37.3230, lon: -122.0322)
-            }
-        }
+        isLocating = false
     }
 
     private func fetchWeather(lat: Double, lon: Double) {
