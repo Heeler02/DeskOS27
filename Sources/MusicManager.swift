@@ -15,6 +15,7 @@ class MusicManager: ObservableObject {
     @Published var gradTop = Color.white.opacity(0.14)
     @Published var gradBottom = Color.white.opacity(0.06)
 
+    private let player = MPMusicPlayerController.systemMusicPlayer
     private var timer: Timer?
     private var timedLines: [(time: TimeInterval, text: String)] = []
     private var lastTrackKey = ""
@@ -24,43 +25,25 @@ class MusicManager: ObservableObject {
         if let saved = UserDefaults.standard.stringArray(forKey: "dos_favs") {
             favorites = Set(saved)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-            MPMediaLibrary.requestAuthorization { status in
-                DispatchQueue.main.async {
-                    if status == .authorized {
-                        self?.startTimer()
-                    }
-                }
-            }
-        }
-    }
-
-    private func startTimer() {
-        refresh()
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        MPMediaLibrary.requestAuthorization { _ in }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
             self?.refresh()
         }
     }
 
     func refresh() {
-        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
-        let player = MPMusicPlayerController.systemMusicPlayer
         isPlaying = (player.playbackState == .playing)
-
         guard let item = player.nowPlayingItem else {
-            if title != "Nothing" {
-                title = "Nothing"
-                artist = "Nothing's playing!"
-                lyrics = ""
-                hasLyrics = false
-                artwork = nil
-                timedLines = []
-                lastTrackKey = ""
-                isFavorite = false
-                gradTop = Color.white.opacity(0.14)
-                gradBottom = Color.white.opacity(0.06)
-            }
+            title = "Nothing"
+            artist = "Nothing's playing!"
+            lyrics = ""
+            hasLyrics = false
+            artwork = nil
+            timedLines = []
+            lastTrackKey = ""
+            isFavorite = false
+            gradTop = Color.white.opacity(0.14)
+            gradBottom = Color.white.opacity(0.06)
             return
         }
 
@@ -78,9 +61,9 @@ class MusicManager: ObservableObject {
             hasLyrics = false
             fetchLyrics(query: "\(newTitle) \(newArtist)")
 
-            if let img = item.artwork?.image(at: CGSize(width: 140, height: 140)) {
+            if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
                 artwork = img
-                extractGradientSafe(from: img)
+                extractGradient(from: img)
             } else {
                 artwork = nil
                 gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
@@ -88,10 +71,8 @@ class MusicManager: ObservableObject {
             }
         }
 
-        let dur = item.playbackDuration
-        duration = dur.isFinite && dur > 0 ? dur : 1
-        let cur = player.currentPlaybackTime
-        elapsed = cur.isFinite && cur >= 0 ? cur : 0
+        duration = max(item.playbackDuration, 1)
+        elapsed = player.currentPlaybackTime
 
         if !timedLines.isEmpty {
             hasLyrics = true
@@ -103,25 +84,9 @@ class MusicManager: ObservableObject {
         }
     }
 
-    func togglePlay() {
-        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
-        let player = MPMusicPlayerController.systemMusicPlayer
-        isPlaying ? player.pause() : player.play()
-        refresh()
-    }
-
-    func nextTrack() {
-        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
-        MPMusicPlayerController.systemMusicPlayer.skipToNextItem()
-        refresh()
-    }
-
-    func prevTrack() {
-        guard MPMediaLibrary.authorizationStatus() == .authorized else { return }
-        MPMusicPlayerController.systemMusicPlayer.skipToPreviousItem()
-        refresh()
-    }
-
+    func togglePlay() { isPlaying ? player.pause() : player.play(); refresh() }
+    func nextTrack() { player.skipToNextItem(); refresh() }
+    func prevTrack() { player.skipToPreviousItem(); refresh() }
     func toggleFavorite() {
         guard !lastTrackKey.isEmpty else { return }
         if favorites.contains(lastTrackKey) {
@@ -181,29 +146,20 @@ class MusicManager: ObservableObject {
         return result
     }
 
-    private func extractGradientSafe(from image: UIImage) {
-        let size = CGSize(width: 8, height: 8)
-        UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
-        image.draw(in: CGRect(origin: .zero, size: size))
-        let thumb = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-
-        guard let cg = thumb?.cgImage,
+    private func extractGradient(from image: UIImage) {
+        guard let cg = image.cgImage,
               let data = cg.dataProvider?.data,
               let ptr = CFDataGetBytePtr(data),
-              CFDataGetLength(data) >= 256 else {
-            gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
-            gradBottom = Color(red: 0.78, green: 0.52, blue: 0.36)
-            return
-        }
-        let bpr = cg.bytesPerRow
-        let bpp = max(4, cg.bitsPerPixel / 8)
+              CFDataGetLength(data) > 0 else { return }
+        let w = cg.width, h = cg.height, bpp = cg.bitsPerPixel / 8, bpr = cg.bytesPerRow
+        let len = CFDataGetLength(data)
         func sample(x: Int, y: Int) -> Color {
-            let off = y * bpr + x * bpp
-            guard off + 2 < CFDataGetLength(data) else { return Color.white.opacity(0.14) }
-            return Color(red: Double(ptr[off]) / 255.0, green: Double(ptr[off + 1]) / 255.0, blue: Double(ptr[off + 2]) / 255.0)
+            let offset = y * bpr + x * bpp
+            guard offset + 2 < len else { return Color(red: 0.45, green: 0.28, blue: 0.72) }
+            return Color(red: Double(ptr[offset])/255, green: Double(ptr[offset+1])/255, blue: Double(ptr[offset+2])/255)
         }
-        gradTop = sample(x: 1, y: 1)
-        gradBottom = sample(x: 6, y: 6)
+        gradTop = sample(x: w / 5, y: h / 5)
+        gradBottom = sample(x: (w * 4) / 5, y: (h * 4) / 5)
     }
 }
+
