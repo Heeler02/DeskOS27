@@ -10,8 +10,8 @@ struct ReminderItem: Identifiable, Codable, Equatable {
 class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var userName: String = "Guest"
     @Published var avatarImage: UIImage? = nil
-    @Published var city: String = "North Tonawanda"
-    @Published var tempText: String = "--°"
+    @Published var city: String = "Cupertino"
+    @Published var tempText: String = "--"
     @Published var weatherSymbol: String = "cloud.sun.fill"
     @Published var reminders: [ReminderItem] = []
     @Published var selectedReminderIndex: Int = 0
@@ -37,7 +37,7 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
         locManager.delegate = self
         locManager.requestWhenInUseAuthorization()
         locManager.requestLocation()
-        fetchWeather(lat: 43.0387, lon: -78.8642)
+        fetchWeather(lat: 37.3230, lon: -122.0322)
     }
 
     func updateName(_ name: String) {
@@ -119,9 +119,26 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let cw = json["current_weather"] as? [String: Any],
                   let temp = cw["temperature"] as? Double else { return }
+            let code = cw["weathercode"] as? Int ?? 0
+            let isDay = (cw["is_day"] as? Int ?? 1) == 1
             DispatchQueue.main.async {
                 self?.tempText = "\(Int(round(temp)))"
+                self?.weatherSymbol = self?.symbolForCode(code, isDay: isDay) ?? "cloud.sun.fill"
             }
         }.resume()
+    }
+
+    private func symbolForCode(_ code: Int, isDay: Bool) -> String {
+        switch code {
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1, 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case 3: return "cloud.fill"
+        case 45, 48: return "cloud.fog.fill"
+        case 51, 53, 55, 56, 57: return "cloud.drizzle.fill"
+        case 61, 63, 65, 66, 67, 80, 81, 82: return "cloud.rain.fill"
+        case 71, 73, 75, 77, 85, 86: return "snowflake"
+        case 95, 96, 99: return "cloud.bolt.rain.fill"
+        default: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        }
     }
 }
