@@ -23,3 +23,4 @@ targets:
         INFOPLIST_KEY_NSAppleMusicUsageDescription: "DeskOS 27 reads your playing song, album artwork, and lyrics."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "DeskOS 27 shows live weather for your current city."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Choose a profile picture for your DeskOS 27 dashboard."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "DeskOS 27 visualizes music playback."
