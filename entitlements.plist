@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+<plist version="1.0">
+<dict>
+    <key>com.apple.mediaremote.external-artwork-validation</key>
+    <true/>
+    <key>com.apple.private.allow-explicit-graphics-priority</key>
+    <true/>
+    <key>com.apple.security.exception.mach-lookup.global-name</key>
+    <array>
+        <string>com.apple.mediaremoted.xpc</string>
+    </array>
+</dict>
+</plist>
