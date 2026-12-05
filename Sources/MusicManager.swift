@@ -22,7 +22,7 @@ class MusicManager: ObservableObject {
 
     init() {
         MPMediaLibrary.requestAuthorization { _ in }
-        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             self?.refresh()
         }
     }
@@ -58,7 +58,7 @@ class MusicManager: ObservableObject {
 
             if let img = item.artwork?.image(at: CGSize(width: 200, height: 200)) {
                 artwork = img
-                extractGradient(from: img)
+                extractGradientSafe(from: img)
             } else {
                 artwork = nil
                 gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
@@ -135,14 +135,29 @@ class MusicManager: ObservableObject {
         return result
     }
 
-    private func extractGradient(from image: UIImage) {
-        guard let cg = image.cgImage, let data = cg.dataProvider?.data, let ptr = CFDataGetBytePtr(data) else { return }
-        let w = cg.width, h = cg.height, bpp = cg.bitsPerPixel / 8, bpr = cg.bytesPerRow
-        func sample(x: Int, y: Int) -> Color {
-            let offset = y * bpr + x * bpp
-            return Color(red: Double(ptr[offset])/255, green: Double(ptr[offset+1])/255, blue: Double(ptr[offset+2])/255)
+    private func extractGradientSafe(from image: UIImage) {
+        let size = CGSize(width: 10, height: 10)
+        UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
+        image.draw(in: CGRect(origin: .zero, size: size))
+        let thumb = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+
+        guard let cg = thumb?.cgImage,
+              let data = cg.dataProvider?.data,
+              let ptr = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= 400 else {
+            gradTop = Color(red: 0.45, green: 0.28, blue: 0.72)
+            gradBottom = Color(red: 0.78, green: 0.52, blue: 0.36)
+            return
         }
-        gradTop = sample(x: w / 5, y: h / 5)
-        gradBottom = sample(x: (w * 4) / 5, y: (h * 4) / 5)
+        let bpr = cg.bytesPerRow
+        let bpp = max(4, cg.bitsPerPixel / 8)
+        func sample(x: Int, y: Int) -> Color {
+            let off = y * bpr + x * bpp
+            guard off + 2 < CFDataGetLength(data) else { return Color.white.opacity(0.14) }
+            return Color(red: Double(ptr[off]) / 255.0, green: Double(ptr[off + 1]) / 255.0, blue: Double(ptr[off + 2]) / 255.0)
+        }
+        gradTop = sample(x: 2, y: 2)
+        gradBottom = sample(x: 7, y: 7)
     }
 }
