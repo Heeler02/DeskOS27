@@ -72,17 +72,21 @@ final class NativeWaveformUIView: UIView {
     private var bars: [CALayer] = []
     private var displayLink: CADisplayLink?
     private var playing = false
-    private var currentHeights: [CGFloat] = [4, 4, 4, 4]
-    private let speeds: [Double] = [5.8, 7.6, 4.9, 6.7]
-    private let offsets: [Double] = [0.0, 1.9, 3.6, 1.1]
+    private var currentHeights: [CGFloat] = [3.2, 3.2, 3.2, 3.2, 3.2, 3.2]
+
+    // Exact iPadOS 6-bar symmetric silhouette from screenshot: short, medium, tall, tall, medium, short
+    private let maxPeaks: [CGFloat] = [6.5, 12.5, 18.0, 16.0, 11.5, 6.5]
+    private let minFloors: [CGFloat] = [3.5, 5.5, 7.5, 6.8, 5.0, 3.5]
+    private let speeds: [Double] = [6.4, 8.2, 5.6, 7.5, 8.8, 6.1]
+    private let offsets: [Double] = [0.0, 1.4, 2.8, 0.7, 2.1, 3.5]
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
-        for _ in 0..<4 {
+        for _ in 0..<6 {
             let layer = CALayer()
             layer.backgroundColor = UIColor.white.withAlphaComponent(0.95).cgColor
-            layer.cornerRadius = 1.5
+            layer.cornerRadius = 1.2
             self.layer.addSublayer(layer)
             bars.append(layer)
         }
@@ -101,7 +105,7 @@ final class NativeWaveformUIView: UIView {
     }
 
     override var intrinsicContentSize: CGSize {
-        CGSize(width: 22, height: 18)
+        CGSize(width: 26, height: 18)
     }
 
     override func layoutSubviews() {
@@ -113,32 +117,32 @@ final class NativeWaveformUIView: UIView {
         let t = CACurrentMediaTime()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for i in 0..<4 {
+        for i in 0..<6 {
             let target: CGFloat
             if playing {
                 let w1 = sin(t * speeds[i] + offsets[i])
-                let w2 = cos(t * (speeds[i] * 0.55) - offsets[i])
-                let norm = CGFloat((w1 * 0.65 + w2 * 0.35 + 1.0) * 0.5)
-                target = 4.0 + (14.0 * norm)
+                let w2 = cos(t * (speeds[i] * 0.62) - offsets[i])
+                let norm = CGFloat((w1 * 0.6 + w2 * 0.4 + 1.0) * 0.5)
+                target = minFloors[i] + (maxPeaks[i] - minFloors[i]) * norm
             } else {
-                target = 4.0
+                target = 3.2
             }
-            currentHeights[i] += (target - currentHeights[i]) * 0.25
+            currentHeights[i] += (target - currentHeights[i]) * 0.28
         }
         positionBars()
         CATransaction.commit()
     }
 
     private func positionBars() {
-        let barW: CGFloat = 3.0
-        let gap: CGFloat = 2.4
+        let barW: CGFloat = 2.4
+        let gap: CGFloat = 2.0
         let totalW = CGFloat(bars.count) * barW + CGFloat(bars.count - 1) * gap
         let startX = (bounds.width - totalW) * 0.5
-        let bottomY = bounds.height
+        let midY = bounds.height * 0.5
         for (i, bar) in bars.enumerated() {
             let h = currentHeights[i]
             let x = startX + CGFloat(i) * (barW + gap)
-            bar.frame = CGRect(x: x, y: bottomY - h, width: barW, height: h)
+            bar.frame = CGRect(x: x, y: midY - h * 0.5, width: barW, height: h)
         }
     }
 }
