@@ -10,7 +10,7 @@ struct ReminderItem: Identifiable, Codable, Equatable {
 class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var userName: String = "Guest"
     @Published var avatarImage: UIImage? = nil
-    @Published var city: String = "Cupertino"
+    @Published var city: String = "Locating..."
     @Published var tempText: String = "--"
     @Published var weatherSymbol: String = "cloud.sun.fill"
     @Published var reminders: [ReminderItem] = []
@@ -35,9 +35,9 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
             avatarImage = UIImage(data: imgData)
         }
         locManager.delegate = self
+        locManager.desiredAccuracy = kCLLocationAccuracyKilometer
         locManager.requestWhenInUseAuthorization()
         locManager.requestLocation()
-        fetchWeather(lat: 37.3230, lon: -122.0322)
     }
 
     func updateName(_ name: String) {
@@ -99,6 +99,18 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
         timerRemaining = 0
     }
 
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+        case .denied, .restricted:
+            city = "Cupertino"
+            fetchWeather(lat: 37.3230, lon: -122.0322)
+        default:
+            break
+        }
+    }
+
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.first else { return }
         CLGeocoder().reverseGeocodeLocation(loc) { [weak self] marks, _ in
@@ -109,7 +121,14 @@ class DashboardState: NSObject, ObservableObject, CLLocationManagerDelegate {
         fetchWeather(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude)
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        DispatchQueue.main.async {
+            if self.city == "Locating..." {
+                self.city = "Cupertino"
+                self.fetchWeather(lat: 37.3230, lon: -122.0322)
+            }
+        }
+    }
 
     private func fetchWeather(lat: Double, lon: Double) {
         let urlStr = "https://open-meteo.com"
